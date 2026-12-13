@@ -1,0 +1,152 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Serverless Resume API: API Gateway (API key + usage plan) -> Lambda -> DynamoDB.
+  A custom-resource Lambda loads resume.json into the table at deploy time.
+
+Parameters:
+  StageName:
+    Type: String
+    Default: v1
+    Description: API Gateway stage name (doubles as the API version).
+  ResumeDataVersion:
+    Type: String
+    Default: "1"
+    Description: Change this value (for example to 2) to re-load resume.json into DynamoDB.
+  ThrottleRateLimit:
+    Type: Number
+    Default: 5
+    Description: Steady-state requests per second allowed per API key.
+  ThrottleBurstLimit:
+    Type: Number
+    Default: 10
+    Description: Maximum burst of requests allowed per API key.
+  DailyQuota:
+    Type: Number
+    Default: 1000
+    Description: Maximum requests per day per API key.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 128
+    Timeout: 10
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref ResumeTable
+
+Resources:
+  # ------------------------------------------------------------------ Storage
+  # Partition key: section (personal | experience | education | skills)
+  # Sort key:      sk (profile | <startDate>#<slug> | <startYear>#<slug> | <category>)
+  # Sort keys beginning with the start date let a Query return newest items first.
+  ResumeTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: section
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: section
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  # --------------------------------------------------------------------- API
+  ResumeApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub "${AWS::StackName}-resume-api"
+      StageName: !Ref StageName
+      Auth:
+        ApiKeyRequired: true   # every method needs the x-api-key header
+
+  ResumeApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Reads resume sections from DynamoDB and returns JSON.
+      CodeUri: src/api/
+      Handler: app.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ResumeTable
+      Events:
+        GetResume:
+          Type: Api
+          Properties: {RestApiId: !Ref ResumeApi, Path: /resume, Method: get}
+        GetPersonal:
+          Type: Api
+          Properties: {RestApiId: !Ref ResumeApi, Path: /resume/personal, Method: get}
+        GetExperience:
+          Type: Api
+          Properties: {RestApiId: !Ref ResumeApi, Path: /resume/experience, Method: get}
+        GetEducation:
+          Type: Api
+          Properties: {RestApiId: !Ref ResumeApi, Path: /resume/education, Method: get}
+        GetSkills:
+          Type: Api
+          Properties: {RestApiId: !Ref ResumeApi, Path: /resume/skills, Method: get}
+
+  # ------------------------------------------------ API key and usage plan
+  ResumeApiKey:
+    Type: AWS::ApiGateway::ApiKey
+    Properties:
+      Name: !Sub "${AWS::StackName}-key"
+      Enabled: true
+
+  ResumeUsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      UsagePlanName: !Sub "${AWS::StackName}-usage-plan"
+      ApiStages:
+        - ApiId: !Ref ResumeApi
+          Stage: !Ref ResumeApi.Stage
+      Throttle:
+        RateLimit: !Ref ThrottleRateLimit
+        BurstLimit: !Ref ThrottleBurstLimit
+      Quota:
+        Limit: !Ref DailyQuota
+        Period: DAY
+
+  ResumeUsagePlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref ResumeApiKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref ResumeUsagePlan
+
+  # ---------------------------------------------------- Data loading (JSON)
+  SeedFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Custom resource - loads the bundled resume.json into DynamoDB.
+      CodeUri: src/seeder/
+      Handler: app.handler
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ResumeTable
+
+  ResumeDataSeed:
+    Type: Custom::ResumeDataSeed
+    Properties:
+      ServiceToken: !GetAtt SeedFunction.Arn
+      DataVersion: !Ref ResumeDataVersion
+
+Outputs:
+  ResumeUrl:
+    Description: Base URL of the full resume endpoint.
+    Value: !Sub "https://${ResumeApi}.execute-api.${AWS::Region}.amazonaws.com/${StageName}/resume"
+  ApiKeyId:
+    Description: Use with 'aws apigateway get-api-key --include-value' to read the key.
+    Value: !Ref ResumeApiKey
+  TableName:
+    Value: !Ref ResumeTable

@@ -1,0 +1,68 @@
+{
+  "personal": {
+    "name": "Arbaj Akbar Shaikh",
+    "title": "Aspiring Cloud Engineer",
+    "email": "your.email@example.com",
+    "phone": "+00-0000000000",
+    "location": "City, Country",
+    "linkedin": "https://www.linkedin.com/in/your-profile",
+    "github": "https://github.com/your-username",
+    "summary": "Engineering student focused on cloud computing, with hands-on project experience building serverless applications on AWS using Lambda, API Gateway and DynamoDB. Interested in cloud security and automation, including incident response runbooks and infrastructure as code with CloudFormation and SAM. Looking for an entry-level cloud engineering role where I can keep learning and build reliable, secure systems."
+  },
+  "experience": [
+    {
+      "company": "Sample Company B",
+      "role": "Cloud Intern",
+      "location": "City, Country",
+      "startDate": "2025-06",
+      "endDate": "2025-08",
+      "highlights": [
+        "SAMPLE - Built and deployed a serverless application using AWS Lambda and DynamoDB.",
+        "SAMPLE - Wrote infrastructure as code templates to automate deployments."
+      ]
+    },
+    {
+      "company": "Sample Company A",
+      "role": "Junior Developer",
+      "location": "City, Country",
+      "startDate": "2024-01",
+      "endDate": "2024-12",
+      "highlights": [
+        "SAMPLE - Developed and tested REST APIs in Python.",
+        "SAMPLE - Collaborated with a team of four using Git and code reviews."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Your College Name",
+      "degree": "Bachelor of Engineering",
+      "field": "Information Technology",
+      "startYear": 2023,
+      "endYear": 2027,
+      "grade": "SAMPLE - CGPA 0.0 / 10"
+    },
+    {
+      "institution": "Your Junior College Name",
+      "degree": "Higher Secondary Certificate",
+      "field": "Science",
+      "startYear": 2021,
+      "endYear": 2023,
+      "grade": "SAMPLE - 00%"
+    }
+  ],
+  "skills": [
+    {
+      "category": "Cloud",
+      "items": ["AWS Lambda", "Amazon API Gateway", "Amazon DynamoDB", "AWS CloudFormation", "AWS SAM", "Amazon S3", "IAM"]
+    },
+    {
+      "category": "Programming",
+      "items": ["Python", "SQL", "Bash"]
+    },
+    {
+      "category": "Practices",
+      "items": ["Infrastructure as Code", "Least-privilege security", "Git", "REST API design"]
+    }
+  ]
+}
